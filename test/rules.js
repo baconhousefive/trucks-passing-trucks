@@ -4,8 +4,16 @@ const empty = lane => { const s = new Sim({ ...JOBS[0], trucks: 0 }, 3); s.cars 
 const run = (s, secs, f) => { for (let i = 0; i < secs * 60; i++) { s.step(1 / 60); f?.(); } };
 const tail = s => { const v = s.make('sedan', s.p.lane, s.p.s - 14, 38); v.stubborn = true; return v; };
 
-{ const s = empty(1), v = s.make('semi', 1, 60, 20); v.think = 1e9; run(s, 12); const g = s.gap(s.p, v); assert.equal(s.stats.bumps, 0); assert(g > 9 && g < 22, 'follow gap ' + g); console.log('follows at', g.toFixed(1));
-  v.v0 = 28; const v0 = s.p.v; run(s, 0.6); assert(s.gap(s.p, v) > g, 'lags when the leader speeds up'); assert(s.p.v - v0 < v.v - 20.0, 'slower to react'); }
+{ const s = empty(1), v = s.make('semi', 1, 60, 20); v.think = 1e9; run(s, 12); const g = s.gap(s.p, v); assert.equal(s.stats.bumps, 0); assert(g > 4 && g < 9, 'follow gap ' + g); console.log('follows at', g.toFixed(1));
+  v.v0 = 28; run(s, 0.6); assert(s.gap(s.p, v) > g, 'a slight lag when the leader speeds up'); run(s, 6); assert(s.gap(s.p, v) < 11, 'but it keeps up'); }
+{ // Road clears while braking hard: it must pick up at once, not keep slowing down.
+  const s = empty(1), v = s.make('semi', 1, 34, 20); v.think = 1e9; run(s, 1); assert(s.p.v < 29); s.cars = []; const v0 = s.p.v; run(s, 0.5); assert(s.p.v > v0, 'still braking on an empty road'); run(s, 1.5); assert(s.p.v > 29, 'back to cruise in 2 s'); }
+{ // Pulling out to pass gets going straight away.
+  const s = empty(1), v = s.make('semi', 1, 60, 20); v.think = 1e9; run(s, 12); s.steerTo(0); run(s, 1.8); assert(s.p.v > 28.5, 'sluggish pass ' + s.p.v); assert.equal(s.stats.bumps, 0); }
+{ // A faster car cutting in ahead is no reason to slam the brakes.
+  const s = empty(1), v = s.make('sedan', 1, s.p.s + 13, 38); let low = 30; run(s, 3, () => { low = Math.min(low, s.p.v); }); assert(low > 28, 'slowed to ' + low); }
+{ // Brake overrides, then the truck takes over again.
+  const s = empty(1); s.brake = true; run(s, 1.5); assert(s.p.v < 12); s.brake = false; run(s, 3); assert(s.p.v > 29); }
 { const s = empty(1), v = s.make('semi', 1, 60, 20); v.think = 1e9; s.gas = true; run(s, 8); assert(s.stats.bumps > 0, 'gas ignores the truck ahead'); }
 { const s = empty(1), v = tail(s); let top = 0; run(s, 20, () => { top = Math.max(top, v.anger); }); assert(s.stats.rams > 0, 'middle lane gets rammed'); }
 { const s = empty(2), v = tail(s); v.think = 1e9; run(s, 20); assert.equal(v.anger, 0); assert.equal(s.stats.rams, 0); }

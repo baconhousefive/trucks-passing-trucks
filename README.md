@@ -9,11 +9,13 @@ offline it falls back to a system font.)
 | | Touch / mouse | Keyboard |
 |---|---|---|
 | Change lanes | Tap or drag to a lane | Left / Right, A / D |
-| Gas (a little extra speed, but switches off auto-follow) | Hold Gas | Up, W, Space |
+| Gas (a little extra speed, ignores traffic ahead) | Hold Gas | Up, W |
+| Brake | Hold Brake | Down, S, Space |
 | Horn (asks the vehicle ahead to move, annoys the ones behind) | Horn | H |
 | Pause, sound | Buttons | P, M |
 
-Left alone, the truck follows whatever is ahead at a safe distance. Cars behind you get angry while you
+The truck handles its own speed: it cruises, follows traffic and speeds up again by itself. The pedals
+override that while held. Cars behind you get angry while you
 hold them up, except in the right lane. A car that changes lanes calms down completely.
 
 ## Where things are

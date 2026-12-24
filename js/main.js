@@ -41,7 +41,7 @@
   function drive() {
     SFX.start(); world(false); view.mode = 'drive'; radioQ = []; radioT = 0; told = {}; show('drive'); view.snap = false; endT = 0;
     const j = JOBS[job]; $('hudto').textContent = j.to; $('huddue').textContent = clock(dueAt(j)); $('radio').hidden = true;
-    if (job === 0) { radio('Tap a lane to move over. Left alone, the truck follows whoever is ahead.', 5); radio('Hold Gas to pass. It will not slow down for anyone, so aim first.', 5); }
+    if (job === 0) { radio('Tap a lane to move over. The truck minds its own speed.', 5); radio('Gas and Brake are there for when you disagree with it.', 5); }
     else radio(pick([`${j.cargo}. ${j.to}. No detours.`, `You have ${j.lanes} lanes today. Try to use only one at a time.`]), 4);
   }
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -83,7 +83,7 @@
     $('rtotal').textContent = cash(pay);
     $('stamps').innerHTML = stamps.map(([t, y]) => `<span class="${y ? 'yes' : ''}">${t}${y ? '' : '<small> (no)</small>'}</span>`).join('');
     $('next').textContent = ok ? (job < JOBS.length - 1 ? 'Next load' : 'Back to the yard') : 'Try again'; $('again').textContent = ok ? 'Drive it again' : 'Pick another load';
-    SFX.finish(ok); sim.gas = false; state = 'ending'; endT = ok ? 1.1 : 1.5; $('radio').hidden = true; release();
+    SFX.finish(ok); sim.gas = sim.brake = false; state = 'ending'; endT = ok ? 1.1 : 1.5; $('radio').hidden = true; release();
   }
 
   // ---- input ----
@@ -92,13 +92,16 @@
   stage.addEventListener('pointerdown', e => { if (state !== 'drive' || e.button || e.target.closest('button')) return; finger = e.pointerId; go(view.laneAt(e.clientX, e.clientY)); });
   stage.addEventListener('pointermove', e => { if (e.pointerId === finger) go(view.laneAt(e.clientX, e.clientY)); });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === finger) finger = null; });
-  const gas = on => { if (state !== 'drive') on = false; if (sim) sim.gas = on; $('gas').classList.toggle('down', on); };
-  const release = () => { gas(false); finger = null; };
-  $('gas').addEventListener('pointerdown', e => { e.preventDefault(); $('gas').setPointerCapture?.(e.pointerId); gas(true); });
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('gas').addEventListener(t, () => gas(false));
+  const pedal = (id, on) => { if (state !== 'drive') on = false; if (sim) sim[id] = on; $(id).classList.toggle('down', on); };
+  const release = () => { pedal('gas', false); pedal('brake', false); finger = null; };
+  for (const id of ['gas', 'brake']) {
+    $(id).addEventListener('pointerdown', e => { e.preventDefault(); $(id).setPointerCapture?.(e.pointerId); pedal(id, true); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $(id).addEventListener(t, () => pedal(id, false));
+  }
+  const PEDAL_KEYS = { arrowup: 'gas', w: 'gas', arrowdown: 'brake', s: 'brake', ' ': 'brake' };
   const horn = () => { if (state === 'drive') sim.horn(); };
   $('horn').addEventListener('pointerdown', e => { e.preventDefault(); horn(); });
-  for (const id of ['scene', 'gas', 'horn', 'stage']) $(id).addEventListener('contextmenu', e => e.preventDefault());
+  for (const id of ['scene', 'gas', 'brake', 'horn', 'stage']) $(id).addEventListener('contextmenu', e => e.preventDefault());
 
   const pause = () => { if (state === 'drive') { release(); show('paused'); $('resume').focus(); } }, resume = () => { SFX.start(); show('drive'); };
   const mute = () => { saved.muted = !saved.muted; SFX.mute(saved.muted); store.save(saved); paintMute(); };
@@ -108,7 +111,7 @@
     if (state === 'drive') {
       const d = { arrowleft: -1, a: -1, arrowright: 1, d: 1 }[k];
       if (d) { e.preventDefault(); if (!e.repeat) go(Math.max(0, Math.min(sim.n - 1, sim.p.target + d))); }
-      else if (['arrowup', 'w', ' '].includes(k)) { e.preventDefault(); gas(true); }
+      else if (PEDAL_KEYS[k]) { e.preventDefault(); pedal(PEDAL_KEYS[k], true); }
       else if (k === 'h' && !e.repeat) { e.preventDefault(); horn(); }
       else if (k === 'p' || k === 'escape') pause();
     } else if (state === 'paused' && (k === 'p' || k === 'escape')) resume();
@@ -116,7 +119,7 @@
     else if (state === 'receipt' && k === 'enter' && !onButton) $('next').click();
     if (k === 'm') mute();
   });
-  addEventListener('keyup', e => { if (['arrowup', 'w', ' '].includes(e.key.toLowerCase())) gas(false); });
+  addEventListener('keyup', e => { const id = PEDAL_KEYS[e.key.toLowerCase()]; if (id) pedal(id, false); });
   addEventListener('blur', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); SFX.engine(0, false); } });
   $('start').onclick = drive; $('prev').onclick = () => menu(job - 1); $('nextjob').onclick = () => menu(job + 1); $('pips').onclick = e => { const b = e.target.closest('button'); if (b) menu(+b.dataset.k); };
   $('pause').onclick = pause; $('resume').onclick = resume; $('restart').onclick = drive; $('quit').onclick = () => menu();
@@ -130,7 +133,7 @@
     const p = sim.p, m = sim.minutesEarly(), early = m >= -0.5, f = Math.min(1, p.s / sim.dist);
     $('eta').textContent = Math.abs(m) < 0.5 ? 'On the dot' : span(m) + (early ? ' early' : ' late'); $('hud').classList.toggle('late', !early);
     $('left').textContent = Math.ceil(sim.miles()) + ' mi to go'; $('bar').style.width = f * 100 + '%'; $('rigdot').style.left = f * 100 + '%';
-    $('speed').textContent = Math.round(p.v * ROAD.MPH); $('mode').textContent = sim.gas ? 'mph, on the gas' : sim.following ? 'mph, following' : 'mph'; $('hp').textContent = Math.ceil(sim.hp) + '%'; $('hpbar').style.width = sim.hp + '%'; $('dash').classList.toggle('hurt', sim.hp < 40);
+    $('speed').textContent = Math.round(p.v * ROAD.MPH); $('mode').textContent = sim.brake ? 'mph, braking' : sim.gas ? 'mph, on the gas' : sim.following ? 'mph, following' : 'mph, cruising'; $('hp').textContent = Math.ceil(sim.hp) + '%'; $('hpbar').style.width = sim.hp + '%'; $('dash').classList.toggle('hurt', sim.hp < 40);
     $('passed').textContent = sim.stats.passed; $('horn').classList.toggle('wait', sim.hornCd > 0);
     radioT -= dt;
     if (radioT <= 0) { const n = radioQ.shift(); if (n) { $('radiotext').textContent = n[0]; radioT = n[1]; $('radio').hidden = false; } else $('radio').hidden = true; }

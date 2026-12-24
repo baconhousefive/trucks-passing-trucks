@@ -19,7 +19,9 @@ let step = '', page;
   await S(() => { const s = TPT.sim, v = window.V = s.make('semi', s.p.target, s.p.s + 45, 20); v.think = 1e9; });
   await until(() => TPT.sim.following && Math.abs(TPT.sim.p.v - V.v) < 1); assert.equal(await S(() => TPT.sim.stats.bumps), 0, 'follows without contact');
   const gb = await p.locator('#gas').boundingBox(); await p.mouse.move(gb.x + 20, gb.y + 20); await p.mouse.down(); assert(await S(() => TPT.sim.gas), 'pedal'); await until(() => TPT.sim.stats.bumps > 0); await p.mouse.up(); assert(!await S(() => TPT.sim.gas));
-  await S(() => { TPT.sim.cars = []; }); await p.keyboard.down('ArrowUp'); assert(await S(() => TPT.sim.gas)); await until(() => TPT.sim.p.v > 31); await p.keyboard.up('ArrowUp'); assert(!await S(() => TPT.sim.gas));
+  await S(() => { TPT.sim.cars = []; }); await p.keyboard.down('ArrowDown'); assert(await S(() => TPT.sim.brake)); await until(() => TPT.sim.p.v < 18); await p.keyboard.up('ArrowDown'); await until(() => TPT.sim.p.v > 29); // speeds back up by itself
+  assert(await S(() => { const d = document.querySelector('#dash'); return d.scrollWidth <= innerWidth && [...d.querySelectorAll('button')].every(b => b.scrollWidth <= b.clientWidth); }), 'dashboard fits');
+  await p.keyboard.down('ArrowUp'); assert(await S(() => TPT.sim.gas)); await until(() => TPT.sim.p.v > 31); await p.keyboard.up('ArrowUp'); assert(!await S(() => TPT.sim.gas));
   await p.tap('#horn'); assert(await S(() => TPT.sim.hornCd > 0), 'horn');
   const lane = await S(() => TPT.sim.p.target); await p.tap('#pause'); assert.equal(await S(() => TPT.sim.p.target), lane, 'pausing does not steer'); const t = await S(() => TPT.sim.t); await p.waitForTimeout(300); assert.equal(await S(() => TPT.sim.t), t, 'paused'); await p.tap('#resume');
   // Sit in front of a furious car: it must ram, and the hit must cost condition.

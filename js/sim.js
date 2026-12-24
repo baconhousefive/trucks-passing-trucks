@@ -1,7 +1,7 @@
 // The rules of the road. No graphics in here, so it also runs in Node (see test/balance.js).
 // s = distance along the road, x = position across it, lane 0 = far left. Units are roughly metres.
 (function (root) {
-  const TOP = 30, GAS = 32.4, MPH = 65 / 30, LANE = 4, MIN_PER_SEC = 2;
+  const TOP = 30, GAS = 32.4, FOLLOW = 6, MPH = 65 / 30, LANE = 4, MIN_PER_SEC = 2;
   const TYPES = {
     player: { len: 15, wid: 2.7 },
     semi: { len: 15, wid: 2.7, slow: 1 }, box: { len: 8, wid: 2.5, slow: 1 }, camper: { len: 7.5, wid: 2.5, slow: 1 },
@@ -22,7 +22,7 @@
       this.t = 0; this.dist = job.par * TOP; this.limit = job.par * job.slack;
       this.events = []; this.id = 1; this.carT = 2.5; this.over = null;
       this.stats = { passed: 0, courtesy: 0, rams: 0, bumps: 0 };
-      this.hp = 100; this.gas = false; this.accel = 0; this.braking = false; this.following = false; this.hornCd = 0; this.avg = TOP; this.movedAt = -9;
+      this.hp = 100; this.gas = false; this.brake = false; this.accel = 0; this.braking = false; this.following = false; this.hornCd = 0; this.avg = TOP; this.movedAt = -9;
       const lane = Math.floor(this.n / 2);
       this.p = { ...TYPES.player, type: 'player', id: 0, s: 0, v: TOP * 0.8, x: this.laneX(lane), vx: 0, lane, target: lane };
       this.cars = [];
@@ -177,8 +177,7 @@
       if (this.over) return;
       const p = this.p; this.t += dt; this.hornCd = Math.max(0, this.hornCd - dt);
 
-      // Player rig: governed top speed, slow to build, heavy to steer.
-      // Left alone it follows whatever is ahead. Holding the gas ignores that and adds a little speed.
+      // Player rig: drives itself, heavy to steer.
       this.drivePlayer(dt);
       const want = clamp((this.laneX(p.target) - p.x) * 4.2, -9.5, 9.5);
       p.vx += clamp(want - p.vx, -46 * dt, 46 * dt); p.x += p.vx * dt; p.s += p.v * dt;
@@ -222,19 +221,26 @@
     }
     end(ok, why) { this.over = { ok, why }; this.emit('over'); }
 
+    // The truck drives itself: cruise at the limit, match speed behind traffic, go the moment it can.
+    // The pedals override that for as long as they are held. Brake beats gas.
     drivePlayer(dt) {
-      const p = this.p, lead = this.leader(p), top = this.gas ? GAS : TOP;
-      let want = clamp((top - p.v) * 0.9, -6, this.gas ? 8 : 5.5);
+      const p = this.p, mine = this.laneX(p.target), leaving = Math.abs(mine - p.x) > 0.6;
+      let speed = this.gas ? GAS : TOP;
       this.following = false;
-      if (lead && !this.gas) {
-        const g = Math.max(0.5, this.gap(p, lead)), close = p.v - lead.v;
-        const room = 7 + p.v * 0.22 + Math.max(0, p.v * close / 15); // hang back about a truck length
-        const a = 5.5 * (1 - (p.v / TOP) ** 4 - (room / g) ** 2);
-        if (a < want) want = clamp(a, -26, 5.5);
-        this.following = g < 32 && p.v < TOP - 1.5;
+      if (this.brake) speed = 9;
+      else if (!this.gas) for (const o of this.cars) {
+        if (o.s <= p.s) continue;
+        const w = (p.wid + o.wid) / 2 + 0.25, g = this.gap(p, o);
+        const ahead = Math.abs(o.x - mine) < w || Math.abs(this.laneX(o.target) - mine) < w;
+        // Already pulling out from behind it: stop waiting for it, unless it is about to be touched.
+        const old = !ahead && Math.abs(o.x - p.x) < w && (!leaving || g < 1 + Math.max(0, p.v - o.v) * 0.5);
+        if (!ahead && !old) continue;
+        const match = o.v + (g - FOLLOW) * 0.7; // close up when far, ease off when near
+        if (match < speed) { speed = match; this.following = true; }
       }
-      // Brakes bite at once, but a loaded truck is slow to notice the road has opened up.
-      this.accel = want < this.accel ? want : Math.min(want, this.accel + (this.gas ? 30 : 5) * dt);
+      const want = clamp((speed - p.v) * 4, this.brake ? -17 : -28, this.gas ? 13 : 9);
+      // Going from brake to throttle takes a beat, never longer.
+      this.accel = want <= this.accel ? want : Math.min(want, Math.max(this.accel, -2) + 28 * dt);
       p.v = Math.max(6, p.v + this.accel * dt);
       this.braking = this.accel < -1.5;
     }
