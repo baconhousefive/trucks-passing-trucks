@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trucks Passing Trucks</title>
+<meta name="claude:search" content="A browser driving game seen from above in 2.5D perspective. You drive a semi truck on a 3 to 7 lane highway, tapping lanes to pass slower trucks and deliver odd cargo on time, while cars stuck behind you get angry and start ramming. Six loads, a highway-sign title, a dashboard with brake and horn, and a pay receipt at the end. Also known as a trucking or traffic-dodging arcade game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500..900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="scene" aria-label="A multi-lane highway seen from above, with your red truck in the middle"></canvas>
+  <canvas id="over" aria-hidden="true"></canvas>
+  <div id="loading">Warming up the diesel</div>
+
+  <section id="menu" hidden>
+    <header id="sign"><div><h1>Trucks<br>Passing<br>Trucks</h1>
+      <svg viewBox="0 0 96 120" fill="none" stroke="#fff" stroke-width="13" aria-hidden="true"><path d="M70 118V22M52 42 70 20l18 22"/><path d="M26 118V92c0-16 20-18 20-34" stroke-width="9" stroke-dasharray="15 9"/></svg></div></header>
+    <div id="bill" class="paper">
+      <div class="pick"><button id="prev" class="plain" aria-label="Previous load"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="4"><path d="M14 2 6 10l8 8"/></svg></button>
+        <div><div id="loadno"></div><h2 id="cargo"></h2></div>
+        <button id="nextjob" class="plain" aria-label="Next load"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="4"><path d="m6 2 8 8-8 8"/></svg></button></div>
+      <p id="note"></p>
+      <dl><div><dt>Deliver to</dt><dd id="to"></dd></div><div><dt>Distance</dt><dd id="miles"></dd></div><div><dt>Lanes</dt><dd id="lanes"></dd></div><div><dt>Due</dt><dd id="due"></dd></div></dl>
+      <p id="best"></p>
+      <button id="start" class="go">Start driving</button>
+      <p id="keys">Tap a lane to move there. On a keyboard: left and right to steer, down to brake, H for the horn.</p>
+      <div class="foot"><div id="pips"></div><button class="mute"></button></div>
+    </div>
+  </section>
+
+  <section id="hud" hidden>
+    <div class="trip"><div>
+      <div class="row"><span id="hudto"></span><span id="eta"></span></div>
+      <div class="track"><div id="bar"></div><i id="rigdot"></i></div>
+      <div class="row sub"><span id="left"></span><span>Due <span id="huddue"></span></span></div>
+    </div></div>
+    <div id="radio" role="status" hidden><b>Dispatch:</b> <span id="radiotext"></span></div>
+  </section>
+  <button id="pause" aria-label="Pause"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg></button>
+
+  <section id="paused" class="over" hidden><div class="paper"><h2>Pulled over</h2>
+    <button id="resume" class="go">Keep driving</button><button id="restart" class="plain">Restart this load</button><button id="quit" class="plain">Back to the loads</button><button class="mute"></button></div></section>
+
+  <section id="receipt" class="over" hidden><div class="paper"><h2 id="rtitle"></h2><p id="rnote"></p>
+    <div id="rrows"></div><div class="total"><span>Your pay</span><b id="rtotal"></b></div><div id="stamps"></div>
+    <div class="two"><button id="next" class="go"></button><button id="again" class="plain"></button></div></div></section>
+</main>
+<footer id="dash" hidden><div>
+  <button id="brake"><span>Brake</span></button>
+  <div class="dials"><div><b id="speed">0</b><span>mph</span></div><div><b id="passed">0</b><span>trucks passed</span></div>
+    <div class="cond"><span><span>Truck condition</span><span id="hp"></span></span><div class="gauge"><div id="hpbar"></div></div></div></div>
+  <button id="horn">Horn</button>
+</div></footer>
+<script src="lib/three.min.js"></script>
+<script src="js/jobs.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/models.js"></script>
+<script src="js/view.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
