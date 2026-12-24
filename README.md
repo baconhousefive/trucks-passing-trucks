@@ -9,9 +9,12 @@ offline it falls back to a system font.)
 | | Touch / mouse | Keyboard |
 |---|---|---|
 | Change lanes | Tap or drag to a lane | Left / Right, A / D |
-| Brake | Hold Brake | Down, S, Space |
-| Horn (asks the vehicle ahead to move, annoys the ones behind) | Horn | H, Up, W |
+| Gas (a little extra speed, but switches off auto-follow) | Hold Gas | Up, W, Space |
+| Horn (asks the vehicle ahead to move, annoys the ones behind) | Horn | H |
 | Pause, sound | Buttons | P, M |
+
+Left alone, the truck follows whatever is ahead at a safe distance. Cars behind you get angry while you
+hold them up, except in the right lane. A car that changes lanes calms down completely.
 
 ## Where things are
 
@@ -25,5 +28,6 @@ offline it falls back to a system font.)
 
 ## Checks
 
+- `node test/rules.js`: exact checks of following, anger and the right-lane rule.
 - `node test/balance.js 24`: bots drive every load and report how often they make it.
 - `node test/play.js`: plays the real page with taps and keys (needs Playwright).

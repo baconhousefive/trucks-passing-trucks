@@ -1,7 +1,7 @@
 // The rules of the road. No graphics in here, so it also runs in Node (see test/balance.js).
 // s = distance along the road, x = position across it, lane 0 = far left. Units are roughly metres.
 (function (root) {
-  const TOP = 30, MPH = 65 / 30, LANE = 4, MIN_PER_SEC = 2;
+  const TOP = 30, GAS = 32.4, MPH = 65 / 30, LANE = 4, MIN_PER_SEC = 2;
   const TYPES = {
     player: { len: 15, wid: 2.7 },
     semi: { len: 15, wid: 2.7, slow: 1 }, box: { len: 8, wid: 2.5, slow: 1 }, camper: { len: 7.5, wid: 2.5, slow: 1 },
@@ -22,7 +22,7 @@
       this.t = 0; this.dist = job.par * TOP; this.limit = job.par * job.slack;
       this.events = []; this.id = 1; this.carT = 2.5; this.over = null;
       this.stats = { passed: 0, courtesy: 0, rams: 0, bumps: 0 };
-      this.hp = 100; this.braking = false; this.hornCd = 0; this.avg = TOP; this.movedAt = -9;
+      this.hp = 100; this.gas = false; this.accel = 0; this.braking = false; this.following = false; this.hornCd = 0; this.avg = TOP; this.movedAt = -9;
       const lane = Math.floor(this.n / 2);
       this.p = { ...TYPES.player, type: 'player', id: 0, s: 0, v: TOP * 0.8, x: this.laneX(lane), vx: 0, lane, target: lane };
       this.cars = [];
@@ -38,6 +38,8 @@
       lane = clamp(lane, 0, this.n - 1);
       if (lane !== this.p.target) { this.p.target = lane; this.movedAt = this.t; }
     }
+    // Nobody minds a truck in the right lane.
+    keepingRight() { return this.p.lane === this.n - 1; }
     nudge(d) { this.steerTo(this.p.target + d); }
     horn() {
       if (this.hornCd > 0) return false;
@@ -48,7 +50,7 @@
         if (this.rand() < 0.75) a.shoo = 1.2;
         this.emit('shoo', a);
       }
-      for (const c of this.cars) if (!c.slow && c.s < this.p.s && this.p.s - c.s < 32) c.anger += 7;
+      if (!this.keepingRight()) for (const c of this.cars) if (!c.slow && c.s < this.p.s && this.p.s - c.s < 32) c.anger += 7;
       return true;
     }
 
@@ -56,7 +58,7 @@
     make(type, lane, s, v0) {
       const v = { ...TYPES[type], type, id: this.id++, s, lane, target: lane, x: this.laneX(lane), vx: 0, v: v0, v0,
         anger: 0, peak: 0, temper: this.r(0.75, 1.3), stubborn: this.rand() < 0.6, think: this.r(0.5, 2),
-        blink: 0, blinkT: 0, rams: 0, recoil: 0, hitCd: 0, tint: this.rand(), hunts: this.job.hunt };
+        blink: 0, blinkT: 0, rams: 0, recoil: 0, hitCd: 0, tint: this.rand() };
       this.cars.push(v); return v;
     }
     laneClear(lane, s, back, front, self) {
@@ -144,29 +146,26 @@
       v.blocked = 0;
       if (stuck && lead === p) v.blocked = 1;
       else if (stuck && lead.blocked && !lead.slow) v.blocked = 0.45 * lead.blocked;
-      if (v.blocked) {
-        v.anger += 10.5 * v.blocked * v.temper * this.job.anger * (this.braking ? 1.6 : 1) * dt;
+      const calm = this.keepingRight();
+      if (v.blocked && !calm) {
+        v.anger += 10.5 * v.blocked * v.temper * this.job.anger * dt;
         v.waited = true;
       } else {
         if (was && this.t - this.movedAt < 2.5) v.yielded = true;
-        v.anger -= (stuck ? 3 : 13) * dt;
+        v.anger -= (stuck && !calm ? 3 : 13) * dt;
       }
       v.anger = clamp(v.anger, 0, 100); v.peak = Math.max(v.peak, v.anger);
 
       if (v.anger >= 100 && !v.rage && !v.spent) { v.rage = true; this.emit('rage', v); }
-      if (v.rage && v.recoil <= 0 && lead !== p) { // you got away. Or did you?
-        if (v.hunts > 0 && v.s < p.s && p.s - v.s < 34) {
-          const d = Math.sign(p.target - v.lane);
-          if (v.target === v.lane && d && this.tryLane(v, d, 1.5, 1.5)) { v.target = v.lane + d; v.blink = d; v.hunts--; this.emit('hunt', v); }
-        } else if (v.anger < 75) v.rage = false;
-      }
+      if (v.rage && calm) v.rage = false;
+      if (v.rage && v.recoil <= 0 && lead !== p && v.anger < 75) v.rage = false;
       if (v.target !== v.lane) return;
       v.blink = 0;
       if ((v.think -= dt) > 0 || v.rage || v.spent) return;
       v.think = this.r(0.7, 1.8);
-      if (stuck && !(v.stubborn && (lead === p || v.blocked))) {
+      if (stuck && !(v.stubborn && !calm && (lead === p || v.blocked))) {
         const d = this.rand() < 0.65 ? -1 : 1;
-        for (const k of [d, -d]) if (this.tryLane(v, k, 7, 6)) { v.target = v.lane + k; v.blink = k; break; }
+        for (const k of [d, -d]) if (this.tryLane(v, k, 7, 6)) { v.target = v.lane + k; v.blink = k; v.anger = 0; break; } // a new lane is a fresh start
       }
     }
     hurt(amount, v, kind, data) {
@@ -179,8 +178,8 @@
       const p = this.p; this.t += dt; this.hornCd = Math.max(0, this.hornCd - dt);
 
       // Player rig: governed top speed, slow to build, heavy to steer.
-      if (this.braking) p.v = Math.max(13, p.v - 15 * dt);
-      else p.v += clamp((TOP - p.v) * 0.9, -6, 5.5) * dt;
+      // Left alone it follows whatever is ahead. Holding the gas ignores that and adds a little speed.
+      this.drivePlayer(dt);
       const want = clamp((this.laneX(p.target) - p.x) * 4.2, -9.5, 9.5);
       p.vx += clamp(want - p.vx, -46 * dt, 46 * dt); p.x += p.vx * dt; p.s += p.v * dt;
       p.lane = this.laneOf(p.x); this.avg += (p.v - this.avg) * dt / 4;
@@ -222,6 +221,23 @@
       else if (this.t > this.limit + 12) this.end(false, 'late');
     }
     end(ok, why) { this.over = { ok, why }; this.emit('over'); }
+
+    drivePlayer(dt) {
+      const p = this.p, lead = this.leader(p), top = this.gas ? GAS : TOP;
+      let want = clamp((top - p.v) * 0.9, -6, this.gas ? 8 : 5.5);
+      this.following = false;
+      if (lead && !this.gas) {
+        const g = Math.max(0.5, this.gap(p, lead)), close = p.v - lead.v;
+        const room = 7 + p.v * 0.22 + Math.max(0, p.v * close / 15); // hang back about a truck length
+        const a = 5.5 * (1 - (p.v / TOP) ** 4 - (room / g) ** 2);
+        if (a < want) want = clamp(a, -26, 5.5);
+        this.following = g < 32 && p.v < TOP - 1.5;
+      }
+      // Brakes bite at once, but a loaded truck is slow to notice the road has opened up.
+      this.accel = want < this.accel ? want : Math.min(want, this.accel + (this.gas ? 30 : 5) * dt);
+      p.v = Math.max(6, p.v + this.accel * dt);
+      this.braking = this.accel < -1.5;
+    }
 
     collide() {
       const p = this.p;
@@ -283,7 +299,7 @@
       for (const l of [p.target - 1, p.target + 1]) if (l >= 0 && l < sim.n) { const q = score(l); if (q > bs) { bs = q; best = l; } }
       if (best !== p.target) sim.steerTo(best);
       const a = sim.leader(p), g = a ? sim.gap(p, a) : 99;
-      sim.braking = !!a && g < 3 + Math.max(0, p.v - a.v) * 0.9;
+      sim.gas = !a || g > 34;
       if (a && g < 22 && best === p.target) sim.horn();
     };
   }

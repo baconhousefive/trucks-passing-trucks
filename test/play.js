@@ -1,11 +1,11 @@
 // Drives the real page with real taps and keys. node test/play.js  (needs Playwright)
 const { chromium } = require('playwright'), assert = require('assert'), path = require('path');
 const url = 'file://' + path.join(__dirname, '..', 'index.html');
-let step = '';
+let step = '', page;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const c = await b.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true }), p = await c.newPage(), errs = [];
-  p.on('pageerror', e => errs.push(e.message)); p.setDefaultTimeout(20000);
+  p.on('pageerror', e => errs.push(e.message)); p.setDefaultTimeout(20000); page = p;
   const S = f => p.evaluate(f), until = f => { step = String(f); return p.waitForFunction(f); };
   await p.goto(url); await until(() => window.TPT?.state === 'menu');
   assert(await S(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#menu').scrollWidth <= innerWidth), 'no sideways scroll');
@@ -15,10 +15,13 @@ let step = '';
   for (const l of [0, 2, 1]) { await p.touchscreen.tap(...await spot(l)); assert.equal(await S(() => TPT.sim.p.target), l, 'tap lane ' + l); await p.waitForFunction(l => Math.abs(TPT.sim.p.x - TPT.sim.laneX(l)) < 0.4, l); }
   await p.keyboard.press('ArrowLeft'); assert.equal(await S(() => TPT.sim.p.target), 0);
   await p.keyboard.press('ArrowLeft'); assert.equal(await S(() => TPT.sim.p.target), 0, 'edge clamps');
-  await p.keyboard.down('ArrowDown'); assert(await S(() => TPT.sim.braking)); await until(() => TPT.sim.p.v < 22); await p.keyboard.up('ArrowDown'); assert(!await S(() => TPT.sim.braking));
-  const bb = await p.locator('#brake').boundingBox(); await p.mouse.move(bb.x + 20, bb.y + 20); await p.mouse.down(); assert(await S(() => TPT.sim.braking), 'pedal'); await p.mouse.up(); assert(!await S(() => TPT.sim.braking));
+  // Auto-follow settles in behind a slow truck without touching it; the gas overrides that and bumps it.
+  await S(() => { const s = TPT.sim, v = window.V = s.make('semi', s.p.target, s.p.s + 45, 20); v.think = 1e9; });
+  await until(() => TPT.sim.following && Math.abs(TPT.sim.p.v - V.v) < 1); assert.equal(await S(() => TPT.sim.stats.bumps), 0, 'follows without contact');
+  const gb = await p.locator('#gas').boundingBox(); await p.mouse.move(gb.x + 20, gb.y + 20); await p.mouse.down(); assert(await S(() => TPT.sim.gas), 'pedal'); await until(() => TPT.sim.stats.bumps > 0); await p.mouse.up(); assert(!await S(() => TPT.sim.gas));
+  await S(() => { TPT.sim.cars = []; }); await p.keyboard.down('ArrowUp'); assert(await S(() => TPT.sim.gas)); await until(() => TPT.sim.p.v > 31); await p.keyboard.up('ArrowUp'); assert(!await S(() => TPT.sim.gas));
   await p.tap('#horn'); assert(await S(() => TPT.sim.hornCd > 0), 'horn');
-  await p.tap('#pause'); const t = await S(() => TPT.sim.t); await p.waitForTimeout(300); assert.equal(await S(() => TPT.sim.t), t, 'paused'); await p.tap('#resume');
+  const lane = await S(() => TPT.sim.p.target); await p.tap('#pause'); assert.equal(await S(() => TPT.sim.p.target), lane, 'pausing does not steer'); const t = await S(() => TPT.sim.t); await p.waitForTimeout(300); assert.equal(await S(() => TPT.sim.t), t, 'paused'); await p.tap('#resume');
   // Sit in front of a furious car: it must ram, and the hit must cost condition.
   await S(() => { const s = TPT.sim; s.cars = []; const v = s.make('sedan', s.p.target, s.p.s - 14, 38); v.stubborn = true; v.anger = 97; }); await until(() => TPT.sim.stats.rams > 0); assert(await S(() => TPT.sim.hp < 100));
   await S(() => { TPT.sim.hp = 1; TPT.sim.hurt(5, null, 'front'); }); await until(() => TPT.state === 'receipt'); assert.match(await p.textContent('#rtitle'), /Out of service/);
@@ -26,4 +29,4 @@ let step = '';
   await p.tap('#next'); assert.match(await p.textContent('#cargo'), /yogurt/); await p.reload(); await until(() => window.TPT?.state === 'menu'); assert.match(await p.textContent('#cargo'), /yogurt/, 'progress remembered');
   console.log('draw calls', await S(() => TPT.view.r.info.render.calls), 'triangles', await S(() => TPT.view.r.info.render.triangles));
   assert.deepEqual(errs, []); console.log('play test passed'); await b.close();
-})().catch(e => { console.error('FAILED', e.message, '\n  waiting for', step); process.exit(1); });
+})().catch(async e => { console.error('FAILED', e.message, '\n  waiting for', step, '\n ', await page?.evaluate(() => JSON.stringify({ state: TPT.state, t: TPT.sim.t, stats: TPT.sim.stats, hp: TPT.sim.hp, player: TPT.sim.p, cars: TPT.sim.cars })).catch(() => '')); process.exit(1); });
