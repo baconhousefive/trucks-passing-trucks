@@ -29,10 +29,10 @@ dl div{padding:7px 0 4px 9px;border-left:1px solid #cdbd97}dl div:first-child{pa
 dt{font-size:13px;color:#6d5f55;line-height:1.2}dd{margin:0;font-weight:800;line-height:1.25;overflow-wrap:break-word}
 #best{font-size:14px;color:#5c5049;margin:0 0 10px}
 #start{width:100%;min-height:54px;font-size:20px}
-.foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
-#pips{display:flex}#pips button{background:none;padding:0;width:32px;min-height:44px;display:grid;place-items:center}
+.foot button{white-space:nowrap}.foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+#pips{display:flex}#pips button{background:none;padding:0;width:27px;min-height:44px;display:grid;place-items:center}
 #pips i{width:15px;height:15px;border-radius:50%;border:2.5px solid var(--ink)}#pips .done i{background:var(--sign);border-color:var(--sign)}#pips [aria-current] i{outline:3px solid var(--red);outline-offset:2px}
-.mute{background:none!important;font-size:14px;padding:4px 4px 0;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+.mute,#quality{background:none!important;font-size:14px;padding:4px 4px 0;text-decoration:underline;text-underline-offset:3px;min-height:44px}
 #keys{font-size:14px;color:#5c5049;margin:14px 0 0;line-height:1.35}
 
 #hud{position:absolute;inset:10px 10px auto;margin:auto;max-width:560px;pointer-events:none}

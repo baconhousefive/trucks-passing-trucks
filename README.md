@@ -22,8 +22,9 @@ hold them up, except in the right lane. A car that changes lanes calms down comp
 
 - `js/jobs.js`: the six loads. Lanes, deadline, traffic, tempers, jokes. Start here to tune or add levels.
 - `js/sim.js`: the rules: traffic AI, anger, ramming, collisions. No graphics.
-- `js/models.js`: low-poly trucks, cars, cargo, scenery.
-- `js/view.js`: camera, lighting, effects, angry faces and speech bubbles.
+- `js/gfx.js`: rendering toolkit: surfaces, procedural textures, sky, particles, bloom and tone mapping.
+- `js/models.js`: trucks, cars, cargo and scenery, all built in code.
+- `js/view.js`: camera, lighting, weather, effects, quality levels, angry faces and speech bubbles.
 - `js/audio.js`: synthesised engine, horns and crashes.
 - `js/main.js`: screens, input, HUD, pay receipt.
 - `lib/three.min.js`: three.js r160 (MIT).

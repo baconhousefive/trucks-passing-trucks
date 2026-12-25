@@ -2,8 +2,9 @@
 {
   const $ = id => document.getElementById(id), KEY = 'trucks-passing-trucks-v1';
   const store = { load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { } } };
-  const saved = Object.assign({ best: {}, muted: false }, store.load());
-  const view = new View($('scene'), $('over'));
+  const saved = Object.assign({ best: {}, muted: false, gfx: 'auto', level: 0 }, store.load());
+  const view = new View($('scene'), $('over'), saved.gfx === 'high' ? 0 : saved.gfx === 'fast' ? 3 : saved.level); view.auto = saved.gfx === 'auto';
+  view.onlevel = n => { saved.level = n; store.save(saved); };
   let state = 'menu', sim, bot, job = Math.max(0, JOBS.findIndex(j => !saved.best[j.id])), acc = 0, last = 0, radioQ = [], radioT = 0, told = {}, endT = 0;
 
   const clock = m => { m = Math.round(m) % 1440; const h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -126,6 +127,9 @@
   $('next').onclick = () => { if (!sim.over.ok) drive(); else if (job < JOBS.length - 1) menu(job + 1); else menu(0); };
   $('again').onclick = () => { if (sim.over.ok) drive(); else menu(); };
   for (const b of document.querySelectorAll('.mute')) b.onclick = mute;
+  const paintQuality = () => { $('quality').textContent = 'Graphics: ' + saved.gfx; };
+  $('quality').onclick = () => { saved.gfx = { auto: 'high', high: 'fast', fast: 'auto' }[saved.gfx]; view.auto = saved.gfx === 'auto'; saved.level = 0; view.setLevel(saved.gfx === 'fast' ? 3 : 0); store.save(saved); paintQuality(); };
+  paintQuality();
   view.onhonk = a => { if (state === 'drive') SFX.honk(a); };
 
   // ---- loop ----
@@ -140,7 +144,7 @@
   }
   function loop(now) {
     requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (!sim) return;
+    const ms = now - last, dt = Math.min(0.05, ms / 1000 || 0); last = now; if (!sim) return; if (state === 'drive' || state === 'menu') view.watch(ms);
     const active = state === 'drive' || state === 'menu', step = 1 / 60;
     if (active) { acc += dt; while (acc >= step) { acc -= step; if (bot) bot(sim, step); sim.step(step); if (sim.over) break; } chatter(); if (bot) sim.hp = 100; }
     if (state === 'drive') hud(dt);
